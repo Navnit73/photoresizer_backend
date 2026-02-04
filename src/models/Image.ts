@@ -1,31 +1,37 @@
 import mongoose from 'mongoose';
 
-const imageSchema = new mongoose.Schema({
-  filename: {
-    type: String,
-    required: true,
+const imageSchema = new mongoose.Schema(
+  {
+    publicId: {
+      type: String,
+      required: true,
+    },
+    originalName: {
+      type: String,
+      required: true,
+    },
+    url: {
+      type: String,
+      required: true,
+    },
+    format: {
+      type: String,
+      required: true,
+    },
+    bytes: {
+      type: Number,
+      required: true,
+    },
+    width: {
+      type: Number,
+    },
+    height: {
+      type: Number,
+    },
   },
-  originalName: {
-    type: String,
-    required: true,
-  },
-  path: {
-    type: String,
-    required: true,
-  },
-  mimeType: {
-    type: String,
-    required: true,
-  },
-  size: {
-    type: Number,
-    required: true,
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now,
-    expires: 86400 // Optional: MongoDB TTL index as backup (24 hours)
+  {
+    timestamps: true, // creates createdAt & updatedAt automatically
   }
-});
+);
 
 export const Image = mongoose.model('Image', imageSchema);

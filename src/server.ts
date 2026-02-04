@@ -1,13 +1,16 @@
+import dotenv from 'dotenv';
+dotenv.config();
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
+
 import path from 'path';
 import { connectDB } from './config/db';
 import { startCleanupJob } from './jobs/cleanup';
 import imageRoutes from './routes/imageRoutes';
 import fs from 'fs';
 
-dotenv.config();
+
+console.log("ENV CHECK:", process.env.CLOUDINARY_API_KEY);
 
 connectDB();
 

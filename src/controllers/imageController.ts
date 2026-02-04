@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
 import sharp from 'sharp';
-import path from 'path';
 import fs from 'fs';
 import mongoose from 'mongoose';
+import cloudinary from '../config/cloudinary';
 import { Image } from '../models/Image';
 
 interface ImageOperations {
@@ -29,13 +29,6 @@ export const processImage = async (req: Request, res: Response) => {
     const format: 'jpeg' | 'png' | 'webp' = ops.format || 'jpeg';
     const quality = ops.quality ?? 90;
 
-    const filename = `processed-${Date.now()}-${Math.round(
-      Math.random() * 1e9
-    )}.${format}`;
-
-    const outputPath = path.join('uploads', filename);
-    const absoluteOutputPath = path.join(__dirname, '../../uploads', filename);
-
     let pipeline = sharp(originalPath, { failOnError: false });
 
     /* ---------------- ROTATE ---------------- */
@@ -53,12 +46,12 @@ export const processImage = async (req: Request, res: Response) => {
       });
     }
 
-    /* ---------------- RESIZE (EXACT SIZE) ---------------- */
+    /* ---------------- RESIZE ---------------- */
     if (ops.resize?.width && ops.resize?.height) {
       pipeline = pipeline.resize({
         width: Math.round(ops.resize.width),
         height: Math.round(ops.resize.height),
-        fit: sharp.fit.fill, // forces exact size
+        fit: sharp.fit.fill,
         kernel: sharp.kernel.lanczos3,
         withoutEnlargement: false,
       });
@@ -75,56 +68,68 @@ export const processImage = async (req: Request, res: Response) => {
       });
     }
 
-    /* ---------------- FORMAT & QUALITY ---------------- */
+    /* ---------------- FORMAT ---------------- */
     if (format === 'jpeg') {
-      pipeline = pipeline.jpeg({
-        quality,
-        mozjpeg: true,
-      });
+      pipeline = pipeline.jpeg({ quality, mozjpeg: true });
     } else if (format === 'png') {
       pipeline = pipeline.png({
         compressionLevel: 9,
         adaptiveFiltering: true,
       });
     } else if (format === 'webp') {
-      pipeline = pipeline.webp({
-        quality,
-      });
+      pipeline = pipeline.webp({ quality });
     }
 
-    /* ---------------- WRITE FILE ---------------- */
-    await pipeline.toFile(absoluteOutputPath);
+    /* ---------------- PROCESS TO BUFFER ---------------- */
+    const buffer = await pipeline.toBuffer();
 
-    const stats = fs.statSync(absoluteOutputPath);
+    /* ---------------- UPLOAD TO CLOUDINARY ---------------- */
+    const uploadResult: any = await new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder: 'photo-studio',
+          resource_type: 'image',
+          format,
+        },
+        (error, result) => {
+          if (error) return reject(error);
+          resolve(result);
+        }
+      );
+      stream.end(buffer);
+    });
 
     /* ---------------- SAVE DB (OPTIONAL) ---------------- */
     let savedImage = null;
+
     if (mongoose.connection.readyState === 1) {
       savedImage = await Image.create({
-        filename,
-        originalName: req.file.originalname,
-        path: outputPath,
-        mimeType: `image/${format}`,
-        size: stats.size,
-      });
+  publicId: uploadResult.public_id,
+  originalName: req.file.originalname,
+  url: uploadResult.secure_url,
+  format: uploadResult.format,
+  bytes: uploadResult.bytes,
+  width: uploadResult.width,
+  height: uploadResult.height,
+});
+
     }
 
-    /* ---------------- CLEANUP TEMP UPLOAD ---------------- */
-    fs.unlinkSync(originalPath);
-
-    const serverUrl = `${req.protocol}://${req.get('host')}`;
-    const fileUrl = `${serverUrl}/${outputPath.replace(/\\/g, '/')}`;
+    /* ---------------- CLEANUP TEMP FILE ---------------- */
+    if (fs.existsSync(originalPath)) {
+      fs.unlinkSync(originalPath);
+    }
 
     return res.status(200).json({
       success: true,
-      url: fileUrl,
+      url: uploadResult.secure_url,
       meta: {
-        format,
-        quality,
-        size: stats.size,
+        format: uploadResult.format,
+        size: uploadResult.bytes,
       },
       details: savedImage,
     });
+
   } catch (error) {
     console.error('Image processing error:', error);
 
