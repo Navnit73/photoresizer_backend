@@ -20,22 +20,21 @@ const PORT = process.env.PORT || 3001;
 // Middleware
 app.use(
   cors({
-    origin: (origin, callback) => {
-      const allowedOrigins = [
-        process.env.FRONTEND_URL,
-        "http://localhost:8080",
-        "https://www.photoresizer.co.in/",
-      ];
+   origin: (origin, callback) => {
+  if (!origin) return callback(null, true);
 
-      // allow requests with no origin (Postman, curl)
-      if (!origin) return callback(null, true);
+  if (
+    origin === process.env.FRONTEND_URL ||
+    origin === "http://localhost:8080" ||
+    origin === "https://www.photoresizer.co.in" ||
+    origin.endsWith(".vercel.app")
+  ) {
+    return callback(null, true);
+  }
 
-      if (allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
+  return callback(new Error("Not allowed by CORS"));
+},
+
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type"],
     credentials: true,
