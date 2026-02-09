@@ -7,6 +7,8 @@ import path from 'path';
 import { connectDB } from './config/db';
 import { startCleanupJob } from './jobs/cleanup';
 import imageRoutes from './routes/imageRoutes';
+import blogRoutes from './routes/blogRoutes';
+import authRoutes from './routes/authRoutes';
 import fs from 'fs';
 
 
@@ -15,7 +17,7 @@ console.log("ENV CHECK:", process.env.CLOUDINARY_API_KEY);
 connectDB();
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3002;
 
 // Middleware
 app.use(
@@ -26,6 +28,7 @@ app.use(
   if (
     origin === process.env.FRONTEND_URL ||
     origin === "http://localhost:8080" ||
+    origin === "http://localhost:5173" ||
     origin === "https://www.photoresizer.co.in" ||
     origin.endsWith(".vercel.app")
   ) {
@@ -36,12 +39,12 @@ app.use(
 },
 
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type"],
+    allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: '10mb' })); // Increased limit for blog content
 app.use(express.urlencoded({ extended: true }));
 
 // create uploads directory if it doesn't exist
@@ -55,6 +58,8 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // Routes
 app.use('/api/image', imageRoutes);
+app.use('/api/blogs', blogRoutes);
+app.use('/api/auth', authRoutes);
 
 // Start Cron Job
 startCleanupJob();
