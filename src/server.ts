@@ -29,6 +29,8 @@ app.use(
     origin === process.env.FRONTEND_URL ||
     origin === "http://localhost:8080" ||
     origin === "http://localhost:5173" ||
+    origin === "http://localhost:4000" ||
+    origin === "http://localhost:3000" ||
     origin === "https://www.photoresizer.co.in" ||
     origin.endsWith(".vercel.app")
   ) {
